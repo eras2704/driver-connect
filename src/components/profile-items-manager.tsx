@@ -1,4 +1,5 @@
 "use client";
+import { MAX_PROFILE_SERVICES } from "@/lib/profile-limits";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -7,7 +8,7 @@ import { ProfilePhotoInput } from "./gallery/profile-photo-input";
 type Item = { id: string; updatedAt: string; photoSrc?: string; photoUrl?: string | null; name?: string; nameEn?: string | null; brand?: string; model?: string; year?: number; color?: string | null; colorEn?: string | null; plate?: string | null; passengers?: number; description?: string | null; descriptionEn?: string | null };
 export function ProfileItemsManager({ kind, items, driverId, legacy = false }: { kind: "vehicles" | "services"; items: Item[]; driverId?: string; legacy?: boolean }) {
   const router = useRouter(), [editing, setEditing] = useState<Item | null | undefined>(), [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [photo, setPhoto] = useState<File | null>(null);
-  const vehicles = kind === "vehicles", limit = vehicles ? 10 : 5, noun = vehicles ? "vehículo" : "servicio";
+  const vehicles = kind === "vehicles", limit = vehicles ? 10 : MAX_PROFILE_SERVICES, noun = vehicles ? "vehículo" : "servicio";
   const endpoint = `${driverId ? `/api/admin/conductores/${driverId}` : "/api/driver"}/${vehicles ? "vehiculos" : "prestaciones"}`;
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return; const form = new FormData(event.currentTarget), value = (key: string) => String(form.get(key) || "");
@@ -36,8 +37,8 @@ export function ProfileItemsManager({ kind, items, driverId, legacy = false }: {
   return <section className="admin-card profile-collection" id={vehicles ? "mis-vehiculos" : "mis-servicios"} aria-busy={busy}>
     <header className="collection-heading">
       <span className="collection-symbol"><Icon name={vehicles ? "car" : "briefcase"} /></span>
-      <div><h2>{vehicles ? "Mis vehículos" : "Mis servicios"}</h2>
-        <p>{vehicles ? "Cada carro, con su propia presentación. El primero es el principal." : "Presenta lo que haces con un nombre, una descripción y una buena foto."}</p></div>
+      <div><h2>{vehicles ? "Mis vehículos" : "Mis tours y servicios"}</h2>
+        <p>{vehicles ? "Cada carro, con su propia presentación. El primero es el principal." : `Publica hasta ${MAX_PROFILE_SERVICES} tours o servicios, con una foto para cada uno.`}</p></div>
       <span className="collection-count">{items.length} de {limit}</span>
     </header>
     {legacy && !vehicles && <p className="collection-note">Al agregar tu primer servicio propio, reemplazarás el catálogo anterior en tu perfil. Tus viajes anteriores se conservan.</p>}
@@ -56,7 +57,7 @@ export function ProfileItemsManager({ kind, items, driverId, legacy = false }: {
           <button type="button" className="collection-remove" disabled={busy} aria-label={`Retirar ${title}`} onClick={() => void remove(item)}><Icon name="trash" /><span>Retirar</span></button>
         </div>
       </li>;
-    })}</ul> : <div className="collection-empty"><Icon name={vehicles ? "car" : "briefcase"} /><h3>{vehicles ? "Tu flota comienza aquí" : "Dale tu sello a cada servicio"}</h3><p>{vehicles ? "Agrega tu primer vehículo y muestra cómo viajarán tus pasajeros." : "Agrega hasta cinco servicios que tus pasajeros puedan reservar."}</p></div>}
+    })}</ul> : <div className="collection-empty"><Icon name={vehicles ? "car" : "briefcase"} /><h3>{vehicles ? "Tu flota comienza aquí" : "Dale tu sello a cada servicio"}</h3><p>{vehicles ? "Agrega tu primer vehículo y muestra cómo viajarán tus pasajeros." : `Agrega hasta ${MAX_PROFILE_SERVICES} tours o servicios que tus pasajeros puedan reservar.`}</p></div>}
     {editing === undefined ? <footer className="collection-footer"><button type="button" className="button button-secondary" disabled={busy || items.length >= limit} aria-controls={editorId} onClick={() => openEditor(null)}><Icon name="plus" />Agregar {noun}</button><small>{items.length >= limit ? `Has completado tus ${limit} ${vehicles ? "vehículos" : "servicios"}. Puedes editarlos cuando quieras.` : `${limit - items.length} ${limit - items.length === 1 ? "espacio disponible" : "espacios disponibles"}`}</small></footer>
       : <form className="profile-item-editor" id={editorId} key={editing?.id || "new"} onSubmit={save}>
         <header><span className="collection-kicker">{editing ? "Cuida los detalles" : "Una nueva presentación"}</span><h3 ref={editorHeading} tabIndex={-1}>{editing ? "Editar" : "Nuevo"} {noun}</h3></header>
