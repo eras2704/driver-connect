@@ -19,3 +19,19 @@ test("card stock requires explicit upgrade, return and NFC confirmations", () =>
   assert.equal(cardOperationSchema.safeParse({ ...assign, slug: "../admin" }).success, false);
   assert.equal(cardOperationSchema.safeParse({ action: "prepare", requestId: randomUUID(), reference: " " }).success, false);
 });
+
+test("keep and restore require retaining confirmation and never accept contradictory return consent", () => {
+  const complete = { action: "complete", requestId: randomUUID(), upgradeId: randomUUID(), premiumTested: true, normalDisposition: "keep", normalKept: true };
+  assert.equal(cardOperationSchema.safeParse(complete).success, true);
+  assert.equal(cardOperationSchema.safeParse({ ...complete, normalReturned: true }).success, false);
+  assert.equal(cardOperationSchema.safeParse({ ...complete, normalKept: false }).success, false);
+  assert.equal(cardOperationSchema.safeParse({ ...complete, normalKept: undefined }).success, false);
+  assert.equal(cardOperationSchema.safeParse({ ...complete, normalDisposition: "recycle", normalReturned: true }).success, false);
+  assert.equal(cardOperationSchema.safeParse({ ...complete, premiumTested: false }).success, false);
+  const legacy = cardOperationSchema.parse({ action: "complete", requestId: randomUUID(), upgradeId: randomUUID(), premiumTested: true, normalReturned: true });
+  assert.ok(legacy.action === "complete" && legacy.normalDisposition === "recycle");
+  const restore = { action: "restore", requestId: randomUUID(), upgradeId: randomUUID(), normalKept: true };
+  assert.equal(cardOperationSchema.safeParse(restore).success, true);
+  assert.equal(cardOperationSchema.safeParse({ ...restore, normalKept: false }).success, false);
+  assert.equal(cardOperationSchema.safeParse({ ...restore, driverId: "another-driver" }).success, false);
+});

@@ -15,7 +15,8 @@ export async function operateCard(driverId: string, adminId: string, input: Card
       const matches = previous.adminId === adminId && (
         input.action === "prepare" ? previous.action === "PREPARE" && previous.toDriverId === driverId && previous.reference === input.reference :
         input.action === "assign" ? previous.action === "ASSIGN" && previous.toDriverId === driverId && previous.cardSlug === input.slug && previous.reference === input.reference :
-        previous.action === "RELEASE" && previous.fromDriverId === driverId && previous.reference === input.upgradeId
+        input.action === "restore" ? previous.action === "RESTORE" && previous.toDriverId === driverId && previous.reference === input.upgradeId :
+        previous.action === (input.normalDisposition === "keep" ? "KEEP" : "RELEASE") && previous.fromDriverId === driverId && previous.reference === input.upgradeId
       );
       if (!matches) throw new HttpError(409, "La operación ya fue utilizada con otros datos.");
       return { ok: true };
@@ -43,12 +44,35 @@ export async function operateCard(driverId: string, adminId: string, input: Card
       const premium = await tx.physicalCard.findUnique({ where: { slug: upgrade.premiumSlug } });
       const premiumAddress = await tx.driverAddress.findUnique({ where: { slug: upgrade.premiumSlug } });
       if ((driver.qrSlug || driver.slug) !== upgrade.normalSlug || normal?.driverId !== driverId || normal.kind !== "NORMAL" || premium?.driverId !== driverId || premium.kind !== "PREMIUM" || premiumAddress?.driverId !== driverId) throw new HttpError(409, "La asignación cambió. Revisa las tarjetas antes de continuar.");
-      // The printed address cannot remain the old driver's canonical URL after reuse.
-      await tx.driver.update({ where: { id: driverId }, data: { qrSlug: upgrade.premiumSlug, ...(driver.slug === upgrade.normalSlug ? { slug: upgrade.premiumSlug } : {}) } });
-      await tx.driverAddress.deleteMany({ where: { slug: upgrade.normalSlug, driverId } });
-      await tx.physicalCard.update({ where: { slug: upgrade.normalSlug }, data: { driverId: null, releaseUpgradeId: upgrade.id } });
+      const normalAddress = await tx.driverAddress.findUnique({ where: { slug: upgrade.normalSlug } });
+      if ((normalAddress && normalAddress.driverId !== driverId) || await tx.driver.findFirst({ where: { id: { not: driverId }, OR: [{ slug: upgrade.normalSlug }, { qrSlug: upgrade.normalSlug }] } })) throw new HttpError(409, "El enlace de la tarjeta normal cambió de propietario.");
+      const keep = input.normalDisposition === "keep";
+      // Only a card intended for reuse needs to release its original address.
+      await tx.driver.update({ where: { id: driverId }, data: { qrSlug: upgrade.premiumSlug, ...(!keep && driver.slug === upgrade.normalSlug ? { slug: upgrade.premiumSlug } : {}) } });
+      if (keep) {
+        await tx.driverAddress.upsert({ where: { slug: upgrade.normalSlug }, create: { slug: upgrade.normalSlug, driverId }, update: {} });
+        await tx.physicalCard.update({ where: { slug: upgrade.normalSlug }, data: { releaseUpgradeId: null } });
+      } else {
+        await tx.driverAddress.deleteMany({ where: { slug: upgrade.normalSlug, driverId } });
+        await tx.physicalCard.update({ where: { slug: upgrade.normalSlug }, data: { driverId: null, releaseUpgradeId: upgrade.id } });
+      }
       await tx.cardUpgrade.update({ where: { id: upgrade.id }, data: { status: "COMPLETED", completedBy: adminId, completedAt: new Date() } });
-      await tx.cardEvent.create({ data: { id: input.requestId, cardSlug: upgrade.normalSlug, action: "RELEASE", fromDriverId: driverId, adminId, reference: upgrade.id } });
+      await tx.cardEvent.create({ data: { id: input.requestId, cardSlug: upgrade.normalSlug, action: keep ? "KEEP" : "RELEASE", fromDriverId: driverId, ...(keep ? { toDriverId: driverId } : {}), adminId, reference: upgrade.id } });
+      return { ok: true };
+    }
+    if (input.action === "restore") {
+      const upgrade = await tx.cardUpgrade.findUnique({ where: { id: input.upgradeId } });
+      if (!upgrade || upgrade.driverId !== driverId || upgrade.status !== "COMPLETED") throw new HttpError(409, "Este upgrade no corresponde al conductor.");
+      const normal = await tx.physicalCard.findUnique({ where: { slug: upgrade.normalSlug } });
+      const premium = await tx.physicalCard.findUnique({ where: { slug: upgrade.premiumSlug } });
+      const premiumAddress = await tx.driverAddress.findUnique({ where: { slug: upgrade.premiumSlug } });
+      if (!normal || normal.kind !== "NORMAL" || normal.driverId !== null || normal.releaseUpgradeId !== upgrade.id) throw new HttpError(409, "La tarjeta normal ya fue asignada o no está libre para reactivarla.");
+      if (premium?.kind !== "PREMIUM" || premium.driverId !== driverId || premiumAddress?.driverId !== driverId) throw new HttpError(409, "La tarjeta premium ya no pertenece a este conductor.");
+      if (await tx.driverAddress.findUnique({ where: { slug: normal.slug } }) || await tx.driver.findFirst({ where: { OR: [{ slug: normal.slug }, { qrSlug: normal.slug }] } })) throw new HttpError(409, "El enlace de la tarjeta normal está ocupado.");
+      await tx.driverAddress.create({ data: { slug: normal.slug, driverId } });
+      await tx.physicalCard.update({ where: { slug: normal.slug }, data: { driverId, releaseUpgradeId: null } });
+      // Premium stays the primary QR; neither bookings nor canonical URLs move back.
+      await tx.cardEvent.create({ data: { id: input.requestId, cardSlug: normal.slug, action: "RESTORE", toDriverId: driverId, adminId, reference: upgrade.id } });
       return { ok: true };
     }
     const card = await tx.physicalCard.findUnique({ where: { slug: input.slug } });
