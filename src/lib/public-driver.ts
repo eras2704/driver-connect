@@ -1,3 +1,4 @@
+import { MAX_PROFILE_SERVICES } from "@/lib/profile-limits";
 import { serviceAvailable } from "./subscription";
 import "server-only";
 import { db } from "./db";
@@ -9,12 +10,12 @@ export async function publicDriver(slug: string) {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 80 || slug === "demo") return null;
   // Lista explícita de campos públicos: nunca incluir usuarios, hashes, ids o placas.
   const driver = await db().driver.findFirst({ where: { ...driverAddressWhere(slug), active: true }, select: {
-    customServicesEnabled: true, customServices: { where: { active: true }, orderBy: { createdAt: "asc" }, take: 5, select: { name: true, nameEn: true, description: true, descriptionEn: true, photoStorageKey: true } }, serviceStartsAt: true, serviceExpiresAt: true, slug: true, name: true, phone: true, whatsapp: true, email: true, location: true, experience: true,
+    customServicesEnabled: true, customServices: { where: { active: true }, orderBy: { createdAt: "asc" }, take: MAX_PROFILE_SERVICES, select: { name: true, nameEn: true, description: true, descriptionEn: true, photoStorageKey: true } }, serviceStartsAt: true, serviceExpiresAt: true, slug: true, name: true, phone: true, whatsapp: true, email: true, location: true, experience: true,
     languages: true, description: true, descriptionEn: true, headline: true, headlineEn: true, photoUrl: true, portraitStorageKey: true, verified: true,
     photos: { orderBy: [{ position: "asc" }, { id: "asc" }], take: 24, select: { id: true, caption: true, category: true, width: true, height: true } },
     servicePhotos: { select: { serviceId: true, storageKey: true } },
     user: { select: { active: true } },
-    services: { where: { active: true }, take: 5, orderBy: { name: "asc" }, select: { id: true, name: true, description: true, icon: true } },
+    services: { where: { active: true }, take: MAX_PROFILE_SERVICES, orderBy: { name: "asc" }, select: { id: true, name: true, description: true, icon: true } },
     vehicles: { where: { active: true }, orderBy: { createdAt: "asc" }, take: 10, select: { photoStorageKey: true, brand: true, model: true, year: true, color: true, colorEn: true, passengers: true, description: true, descriptionEn: true, photoUrl: true } },
   } });
   if (!driver) return null;

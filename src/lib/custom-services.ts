@@ -1,3 +1,4 @@
+import { MAX_PROFILE_SERVICES } from "@/lib/profile-limits";
 import "server-only";
 import { z } from "zod";
 import { db } from "./db";
@@ -18,7 +19,7 @@ export async function saveCustomService(request: Request, driverId: string) {
     const existing = id ? await tx.profileService.findFirst({ where: { id, driverId, active: true } }) : null;
     if (id && !existing) throw new HttpError(404, "No se encontró el servicio.");
     if (existing && (!updatedAt || existing.updatedAt.getTime() !== new Date(updatedAt).getTime())) throw new HttpError(409, "Este servicio cambió. Recarga antes de guardar.");
-    if (!existing && await tx.profileService.count({ where: { driverId, active: true } }) >= 5) throw new HttpError(409, "Puedes publicar un máximo de cinco servicios propios.");
+    if (!existing && await tx.profileService.count({ where: { driverId, active: true } }) >= MAX_PROFILE_SERVICES) throw new HttpError(409, `Puedes publicar un máximo de ${MAX_PROFILE_SERVICES} tours o servicios propios.`);
     const values = { ...data, ...(photos.vehicle ? { photoStorageKey: photos.vehicle.storageKey } : {}) };
     const service = existing ? await tx.profileService.update({ where: { id: existing.id }, data: values }) : await tx.profileService.create({ data: { ...values, driverId } });
     await tx.driver.update({ where: { id: driverId }, data: { customServicesEnabled: true, updatedAt: new Date() } });
