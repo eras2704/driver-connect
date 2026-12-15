@@ -8,7 +8,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const admin = await requireApiAdmin();
     assertOrigin(request);
     const parsed = cardOperationSchema.safeParse(await readJson(request));
-    if (!parsed.success) throw new HttpError(400, "Revisa la referencia y confirma la recuperación y las pruebas de la tarjeta.");
+    if (!parsed.success) throw new HttpError(400, "Revisa la referencia y confirma las pruebas y si la normal se conserva o se recupera.");
     return json(await operateCard((await params).id, admin.id, parsed.data));
   });
 }

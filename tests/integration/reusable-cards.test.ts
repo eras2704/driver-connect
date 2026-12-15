@@ -54,6 +54,7 @@ test("recovered normal QR can move only after a completed premium upgrade", { ti
     const responses = await Promise.all([send(ids[1], assign), send(ids[2], { ...assign, requestId: randomUUID() })]);
     assert.deepEqual(responses.map(r => r.status).sort(), [200, 409]);
     const owner = await database.physicalCard.findUniqueOrThrow({ where: { slug: oldSlug } });
+    assert.equal((await send(a.id, { action: "restore", requestId: randomUUID(), upgradeId: upgrade.id, normalKept: true })).status, 409);
     assert.ok([ids[1], ids[2]].includes(owner.driverId!));
     assert.equal((await database.driverAddress.findUniqueOrThrow({ where: { slug: oldSlug } })).driverId, owner.driverId);
     assert.equal((await database.driver.findUniqueOrThrow({ where: { id: owner.driverId! } })).qrSlug, oldSlug);
@@ -81,6 +82,7 @@ test("recovered normal QR can move only after a completed premium upgrade", { ti
     assert.equal((await fetch(`${base}/conductor/${assigned.slug}`)).status, 200);
     assert.equal((await database.booking.findUniqueOrThrow({ where: { id: booking.id } })).driverId, a.id);
     assert.equal((await database.physicalCard.findUniqueOrThrow({ where: { slug: oldSlug } })).driverId, null);
+    assert.equal((await send(a.id, { action: "restore", requestId: randomUUID(), upgradeId: upgrade.id, normalKept: true })).status, 409);
     assert.equal((await send(a.id, { ...prepare, requestId: randomUUID() })).status, 409);
 
   } finally {
@@ -91,6 +93,84 @@ test("recovered normal QR can move only after a completed premium upgrade", { ti
     await database.cardUpgrade.deleteMany({ where: { driverId: { in: ids } } });
     await database.booking.deleteMany({ where: { driverId: { in: ids } } });
     await database.driverUser.deleteMany({ where: { driverId: { in: ids } } });
+    await database.driver.deleteMany({ where: { id: { in: ids } } });
+    await database.adminUser.delete({ where: { id: admin.id } });
+    await database.$disconnect();
+  }
+});
+
+test("premium upgrades keep both QR cards or restore an unassigned normal without moving the premium", { timeout: 120_000 }, async () => {
+  const suffix = randomBytes(5).toString("hex"), ids: string[] = [];
+  const admin = await database.adminUser.create({ data: { username: `ci-keep-${suffix}`, name: "Admin ambas tarjetas", passwordHash: "unused", active: true } });
+  try {
+    const token = randomBytes(32).toString("hex"), cookie = `${SESSION_COOKIE}=${token}`;
+    await database.adminSession.create({ data: { adminId: admin.id, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + 3600_000) } });
+    for (let i = 0; i < 4; i++) {
+      const slug = `ci-keep-${i}-${suffix}`;
+      const driver = await database.driver.create({ data: { slug, qrSlug: slug, name: `Ambas tarjetas ${i}`, active: true, serviceStartsAt: new Date(), serviceExpiresAt: new Date(Date.now() + 365 * 86400_000), addresses: { create: { slug } } } });
+      ids.push(driver.id);
+    }
+    const [a, b, c] = await database.driver.findMany({ where: { id: { in: ids.slice(0, 3) } }, orderBy: { slug: "asc" } });
+    const send = (id: string, input: unknown, auth = cookie, requestOrigin = origin) => fetch(`${base}/api/admin/conductores/${id}/tarjetas`, { method: "POST", headers: { Origin: requestOrigin, Cookie: auth, "Content-Type": "application/json" }, body: JSON.stringify(input) });
+    const prepare = async (driverId: string) => {
+      const requestId = randomUUID();
+      assert.equal((await send(driverId, { action: "prepare", requestId, reference: "Conservar ambas CI", normalConfirmed: true })).status, 200);
+      return database.cardUpgrade.findUniqueOrThrow({ where: { id: requestId } });
+    };
+    const aUpgrade = await prepare(a.id);
+    const keep = { action: "complete", requestId: randomUUID(), upgradeId: aUpgrade.id, premiumTested: true, normalDisposition: "keep", normalKept: true };
+    assert.equal((await send(a.id, keep)).status, 200);
+    assert.equal((await send(a.id, keep)).status, 200);
+    assert.equal((await send(a.id, { ...keep, normalDisposition: "recycle", normalKept: false, normalReturned: true })).status, 409);
+    const kept = await database.driver.findUniqueOrThrow({ where: { id: a.id } });
+    assert.equal(kept.slug, a.slug); assert.equal(kept.qrSlug, aUpgrade.premiumSlug);
+    assert.equal(kept.serviceExpiresAt?.getTime(), a.serviceExpiresAt?.getTime());
+    assert.equal((await database.physicalCard.findUniqueOrThrow({ where: { slug: a.slug } })).driverId, a.id);
+    assert.equal((await database.physicalCard.findUniqueOrThrow({ where: { slug: a.slug } })).releaseUpgradeId, null);
+    for (const slug of [a.slug, aUpgrade.premiumSlug]) {
+      const response = await fetch(`${base}/conductor/${slug}`); assert.equal(response.status, 200); assert.ok((await response.text()).includes(a.name));
+    }
+    assert.equal(await database.cardEvent.count({ where: { cardSlug: a.slug, action: "KEEP" } }), 1);
+    assert.equal((await send(b.id, { action: "assign", requestId: randomUUID(), slug: a.slug, reference: "No disponible CI", nfcRewritten: true })).status, 409);
+
+    const bUpgrade = await prepare(b.id);
+    assert.equal((await send(b.id, { action: "complete", requestId: randomUUID(), upgradeId: bUpgrade.id, premiumTested: true, normalReturned: true })).status, 200);
+    assert.equal((await fetch(`${base}/conductor/${b.slug}`)).status, 404);
+    const page = await fetch(`${base}/admin/conductores/${b.id}/tarjetas`, { headers: { Cookie: cookie } });
+    assert.equal(page.status, 200); assert.ok((await page.text()).includes("Reactivar normal y mantener premium"));
+    const restore = { action: "restore", requestId: randomUUID(), upgradeId: bUpgrade.id, normalKept: true };
+    assert.equal((await send(b.id, restore, "")).status, 401);
+    assert.equal((await send(b.id, restore, cookie, "https://invalid.example")).status, 403);
+    assert.equal((await send(a.id, restore)).status, 409);
+    assert.equal((await send(b.id, restore)).status, 200);
+    assert.equal((await send(b.id, restore)).status, 200);
+    const restored = await database.driver.findUniqueOrThrow({ where: { id: b.id } });
+    assert.equal(restored.slug, bUpgrade.premiumSlug); assert.equal(restored.qrSlug, bUpgrade.premiumSlug);
+    assert.equal(restored.serviceExpiresAt?.getTime(), b.serviceExpiresAt?.getTime());
+    for (const slug of [b.slug, bUpgrade.premiumSlug]) {
+      const response = await fetch(`${base}/conductor/${slug}`); assert.equal(response.status, 200); assert.ok((await response.text()).includes(b.name));
+    }
+    assert.equal(await database.cardEvent.count({ where: { cardSlug: b.slug, action: "RESTORE" } }), 1);
+    assert.equal((await database.physicalCard.findUniqueOrThrow({ where: { slug: b.slug } })).releaseUpgradeId, null);
+    assert.equal((await send(c.id, { action: "assign", requestId: randomUUID(), slug: b.slug, reference: "No se entrega CI", nfcRewritten: true })).status, 409);
+
+    const cUpgrade = await prepare(c.id);
+    assert.equal((await send(c.id, { action: "complete", requestId: randomUUID(), upgradeId: cUpgrade.id, premiumTested: true, normalReturned: true })).status, 200);
+    const race = await Promise.all([
+      send(c.id, { action: "restore", requestId: randomUUID(), upgradeId: cUpgrade.id, normalKept: true }),
+      send(ids[3], { action: "assign", requestId: randomUUID(), slug: c.slug, reference: "Entrega simultánea CI", nfcRewritten: true }),
+    ]);
+    assert.deepEqual(race.map(response => response.status).sort(), [200, 409]);
+    const card = await database.physicalCard.findUniqueOrThrow({ where: { slug: c.slug } });
+    assert.ok([c.id, ids[3]].includes(card.driverId!));
+    assert.equal((await database.driverAddress.findUniqueOrThrow({ where: { slug: c.slug } })).driverId, card.driverId);
+    assert.equal((await database.physicalCard.findUniqueOrThrow({ where: { slug: cUpgrade.premiumSlug } })).driverId, c.id);
+  } finally {
+    const upgrades = await database.cardUpgrade.findMany({ where: { driverId: { in: ids } } });
+    const slugs = upgrades.flatMap(upgrade => [upgrade.normalSlug, upgrade.premiumSlug]);
+    await database.cardEvent.deleteMany({ where: { cardSlug: { in: slugs } } });
+    await database.physicalCard.deleteMany({ where: { slug: { in: slugs } } });
+    await database.cardUpgrade.deleteMany({ where: { driverId: { in: ids } } });
     await database.driver.deleteMany({ where: { id: { in: ids } } });
     await database.adminUser.delete({ where: { id: admin.id } });
     await database.$disconnect();
