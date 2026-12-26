@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import type { PublicDriver } from "@/lib/public-driver";
 import { PublicLanguageSelect, usePublicLanguage } from "./public-language";
 import { publicHeadline } from "@/lib/profile-headline";
@@ -23,13 +24,24 @@ export function PublicDriverProfile({ driver, demo = false }: { driver: PublicDr
   const contact = `/conductor/${driver.slug}/contacto`, reserve = `/conductor/${driver.slug}/reservar`;
   const whatsapp = driver.whatsapp ? `https://wa.me/${driver.whatsapp.replace(/\D/g, "")}` : null;
   const hasAction = demo || driver.bookingEnabled || Boolean(whatsapp);
+  const primaryActions = useRef<HTMLDivElement>(null);
+  const [quickContact, setQuickContact] = useState(false);
+  useEffect(() => {
+    const target = primaryActions.current;
+    if (!target || !hasAction) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setQuickContact(!entry.isIntersecting && entry.boundingClientRect.bottom < 0);
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [driver.slug, hasAction]);
   const headline = publicHeadline(driver, language);
   const hasCustomHeadline = Boolean((language !== "es" && driver.headlineEn?.trim()) || driver.headline?.trim());
   const description = language !== "es" && driver.descriptionEn || driver.description;
   const portrait = (size: number) => driver.photoUrl
     ? <Image className="reference-portrait" src={driver.photoUrl} alt={driver.name} width={size} height={size} unoptimized referrerPolicy="no-referrer" />
     : <span className="reference-initials" aria-hidden="true">{initials}</span>;
-  return <div className={`driver-public reference-profile ${hasAction ? "with-mobile-actions" : ""}`}>
+  return <div className={`driver-public reference-profile ${hasAction ? "with-mobile-actions" : ""}`} data-quick-contact={quickContact}>
     <a className="skip-link" href="#perfil">{t("Saltar al perfil", "Skip to profile")}</a>
     {demo && <div className="demo-bar">{t("Perfil ficticio de muestra · Datos y vehículo ilustrativos", "Fictional demo profile · Illustrative details and vehicle")}</div>}
     <main>
@@ -47,7 +59,6 @@ export function PublicDriverProfile({ driver, demo = false }: { driver: PublicDr
             </nav>
           </header>
           <div className="reference-hero-copy">
-            <span className="eyebrow">{t("TRASLADOS PRIVADOS · A TU MEDIDA", "PRIVATE TRANSFERS · YOUR WAY")}</span>
             <h1 id="driver-name" className={hasCustomHeadline ? "is-custom-headline" : undefined}>{hasCustomHeadline ? headline : <>{t("Tu destino,", "Your destination,")}<br />{t("en buenas", "in good")} <em>{t("manos.", "hands.")}</em></>}</h1>
             <p className="reference-hero-intro">{t("Traslados privados, recorridos y servicios personalizados. Coordina tu próximo viaje directamente con tu conductor.", "Private transfers, tours and personalized services. Arrange your next journey directly with your driver.")}</p>
             <div className="reference-driver">{portrait(80)}<div><h2>{driver.name}{driver.verified && <span className="reference-verified" title={t("Verificado por administración", "Verified by administration")}><Icon name="shield" /></span>}</h2><p>{t("Tu conductor privado", "Your private driver")}</p>{driver.location && <p>{driver.location}</p>}</div></div>
@@ -57,7 +68,7 @@ export function PublicDriverProfile({ driver, demo = false }: { driver: PublicDr
               <li><Icon name="compass" /><span>{t("Viajes", "Private")}<br />{t("a tu medida", "journeys")}</span></li>
               <li><Icon name="globe" /><span>{driver.experience} {t("años de", "years of")}<br />{t("experiencia", "experience")}</span></li>
             </ul>
-            <div className="reference-actions">
+            <div className="reference-actions" ref={primaryActions}>
               {driver.bookingEnabled && <Link className="button button-primary" href={reserve}><Icon name="calendar" />{t("Reservar traslado", "Request a ride")}<Icon name="arrow" /></Link>}
               {whatsapp && <a className="button reference-whatsapp" href={whatsapp} target="_blank" rel="noopener noreferrer"><Icon name="message" />{t("Contactar por WhatsApp", "Contact on WhatsApp")}<Icon name="arrow" /></a>}
               {demo && <Link className="button button-primary" href="/demo/agenda"><Icon name="calendar" />{t("Explorar la agenda de muestra", "Explore the demo calendar")}<Icon name="arrow" /></Link>}
@@ -72,9 +83,9 @@ export function PublicDriverProfile({ driver, demo = false }: { driver: PublicDr
       </section>
       <div className="reference-content">
         {services.length > 0 && <section className="reference-services" id="servicios" aria-labelledby="services-title">
-          <div className="reference-section-heading"><div><span className="eyebrow">{t("NUESTROS SERVICIOS", "OUR SERVICES")}</span><h2 id="services-title">{t("¿A dónde quieres ir?", "Where would you like to go?")}</h2></div><a href="#contacto" className="text-link">{t("Consultar", "Get in touch")}<Icon name="arrow" /></a></div>
+          <div className="reference-section-heading"><div><h2 id="services-title">{t("¿A dónde quieres ir?", "Where would you like to go?")}</h2></div><a href="#contacto" className="text-link">{t("Consultar", "Get in touch")}<Icon name="arrow" /></a></div>
           <div className="reference-services-grid">{services.map((service, index) => <article className="reference-service" key={`${index}-${service.name}`}>
-            {service.photoUrl ? <ServicePhoto src={service.photoUrl} name={service.name} language={language} /> : <div className="reference-service-placeholder" aria-hidden="true"><Icon name={service.icon || "compass"} /><span>{String(index + 1).padStart(2, "0")}</span></div>}
+            {service.photoUrl ? <ServicePhoto src={service.photoUrl} name={service.name} language={language} /> : <div className="reference-service-placeholder" aria-hidden="true"><Icon name={service.icon || "compass"} /></div>}
             <div className="reference-service-body"><span className="reference-service-icon"><Icon name={service.icon || "compass"} /></span><div><h3>{service.name}</h3>{service.description && <p>{service.description}</p>}</div><a className="reference-service-link" href="#contacto" aria-label={`${t("Consultar", "Ask about")} ${service.name}`}><Icon name="arrow" /></a></div>
           </article>)}</div>
         </section>}
