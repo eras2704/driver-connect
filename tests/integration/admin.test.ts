@@ -82,7 +82,11 @@ test("administración y perfiles con MySQL y el contenedor de producción", { ti
       const draft = await draftPage.text(); assert.ok(!draft.includes(input.name)); assert.ok(draft.includes("Perfil no disponible"));
       assert.equal((await request(`/conductor/${slug}/contacto`)).status, 404);
       const editor = await request(`/admin/conductores/${driverId}/editar`, { headers: { Cookie: cookie } });
-      assert.equal(editor.status, 200); assert.ok((await editor.text()).includes(privatePlate));
+      assert.equal(editor.status, 200);
+      const editorHtml = await editor.text();
+      assert.ok(editorHtml.includes(privatePlate));
+      assert.match(editorHtml, /<a(?=[^>]*href="\/admin\/conductores")(?=[^>]*aria-current="page")[^>]*>/);
+      assert.ok(editorHtml.includes('id="admin-contenido"'));
     });
 
     await t.test("publica campos permitidos y vCard, conserva las direcciones NFC y permite retirar el perfil", async () => {
