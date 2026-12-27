@@ -1,0 +1,248 @@
+/* Shared working surfaces: driver, administration, access and bookings. */
+@font-face { font-family: Manrope; src: url("/fonts/manrope-variable.ttf") format("truetype"); font-style: normal; font-weight: 200 800; font-display: swap; }
+:root { --workspace-font: Manrope,Arial,Helvetica,sans-serif; --workspace-radius: 16px; --workspace-ease: cubic-bezier(.23,1,.32,1); }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) { background: var(--paper); font-family: var(--workspace-font); }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) :is(h1,h2,h3) { font-family: var(--workspace-font); font-weight: 650; letter-spacing: -.03em; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) :is(p,small,dd) { text-wrap: pretty; }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) :is(a,button,input,select,textarea,summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) ::selection { background: var(--accent); color: var(--on-accent); }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) :is(input,textarea) { caret-color: var(--accent); }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) .button { border-radius: 10px; min-height: 48px; box-shadow: none; line-height: 1.4; transition: background-color 160ms ease,border-color 160ms ease,transform 140ms var(--workspace-ease); }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) .button:hover { transform: none; }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) .button:active:not(:disabled) { transform: scale(.98); }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) .button:focus-visible { transform: none; transition: none; }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) .button-secondary { background: var(--panel); border-color: var(--control-line); }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) .button-secondary:hover { background: var(--surface); border-color: var(--accent); }
+:is(.portal-shell,.admin-shell,.login-shell,.private-booking) .button:disabled { cursor: not-allowed; }
+.workspace-shell,.portal-shell { display: grid; grid-template-columns: 248px minmax(0,1fr); }
+.workspace-content,.portal-content { min-width: 0; }
+.workspace-sidebar,.portal-sidebar { position: sticky; top: 0; height: 100svh; padding: .85rem 1.25rem 2rem; display: flex; flex-direction: column; background: #0b2238; border: 0; color: #e9f2fb; --accent:#a8cfee; --muted:#b2c5d7; --ink:#e9f2fb; --raised:#244766; }
+.workspace-sidebar .portal-brand,.portal-sidebar .portal-brand { padding: 0 .75rem; font-size: 3.25rem; }
+.workspace-role { margin: 2.5rem .75rem 1rem; color: #b2c5d7; font-size: .85rem; }
+.workspace-sidebar-note { margin: auto .75rem 0; padding-top: 2rem; color: #b2c5d7; font-size: .85rem; line-height: 1.7; }
+.portal-section-label { display: none; }
+.portal-sidebar .portal-nav { margin-top: 2.75rem; }
+.portal-nav { gap: .5rem; }
+.portal-nav a { min-height: 48px; border: 1px solid transparent; border-radius: 10px; padding: .8rem .85rem; color: #bdcfe0; font-size: .9rem; line-height: 1.45; transition: background-color 160ms ease,border-color 160ms ease; }
+.portal-nav a[aria-current] { background: #244766; color: #fff; box-shadow: none; border-color: #688aaa; }
+.portal-nav a:hover { background: #183950; color: #fff; }
+.portal-nav a[aria-current]:hover { background: #244766; }
+.portal-nav a:focus-visible { outline-color: #a8cfee; }
+.sidebar-profile { border-color: #355370; padding-top: 1.5rem; }
+.sidebar-profile strong { overflow-wrap: anywhere; line-height: 1.5; }
+.portal-avatar { font: 600 .85rem var(--workspace-font); width: 38px; height: 38px; background: var(--surface); color: var(--accent); border: 1px solid var(--line); }
+.portal-sidebar .portal-avatar { background: #244766; color: #e9f2fb; border-color: #688aaa; }
+.admin-header,.portal-topbar { min-height: 80px; padding: 1rem clamp(1.25rem,3vw,2.75rem); background: var(--panel); border-bottom: 1px solid var(--line); gap: 1.5rem; }
+.workspace-context { color: var(--muted); font-size: .9rem; }
+.admin-identity { min-width: 0; margin-left: auto; }
+.workspace-account { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.workspace-account strong { font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.admin-logout { min-height: 44px; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: .85rem; text-decoration: none; color: var(--ink); }
+.admin-logout:hover { background: var(--surface); border-color: var(--control-line); }
+.admin-main,.portal-main { width: 100%; max-width: 86rem; margin-inline: auto; padding: clamp(1.75rem,4vw,3.5rem) clamp(1.25rem,3vw,2.75rem); }
+.admin-heading,.workspace-heading { gap: 1.5rem; align-items: center; margin-bottom: 2rem; }
+:is(.admin-heading,.workspace-heading) > div { min-width: 0; }
+:is(.admin-heading,.workspace-heading) .eyebrow { display: none; }
+:is(.admin-heading,.workspace-heading) h1 { font-size: clamp(2rem,3.2vw,3rem); line-height: 1.15; margin: 0; }
+:is(.admin-heading,.workspace-heading) h1 em { font-style: normal; color: var(--accent); }
+:is(.admin-heading,.workspace-heading) p { max-width: 65ch; margin-top: .8rem; font-size: 1rem; line-height: 1.7; }
+:is(.admin-card,.detail-card,.agenda-board,.profile-qr-card,.profile-collection) { background: var(--panel); border: 1px solid var(--line); border-radius: var(--workspace-radius); box-shadow: none; }
+:is(.admin-card,.detail-card) { padding: clamp(1.25rem,2.6vw,2rem); }
+:is(.admin-card,.detail-card) h2 { font-size: 1.45rem; line-height: 1.35; }
+:is(.admin-card,.detail-card) p { line-height: 1.75; }
+.admin-card-heading,.list-heading { gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
+.admin-card-heading a,.list-heading a { display: inline-flex; align-items: center; min-height: 44px; line-height: 1.5; }
+.admin-stats,.trip-stats { gap: 1rem; margin-bottom: 2rem; }
+.admin-stats > div,.trip-stats > a,.trip-stats > div { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: none; padding: 1.5rem; }
+.admin-stats strong,.trip-stats strong { font-family: var(--workspace-font); font-variant-numeric: tabular-nums; font-weight: 650; letter-spacing: -.03em; }
+.admin-stats strong { font-size: 2.25rem; }
+.trip-stats strong { font-size: 2rem; }
+.trip-stats .stat-text { font-size: 1rem; line-height: 1.4; letter-spacing: 0; }
+.trip-stats div > span:not(.stat-icon) { font-size: .85rem; line-height: 1.5; }
+.stat-icon { border-radius: 12px; }
+.driver-list li { padding-block: 1.5rem; gap: 1rem; align-items: center; }
+.driver-list strong { font-size: 1rem; font-weight: 600; line-height: 1.55; }
+.driver-list li > div > span { font-size: .85rem; line-height: 1.6; }
+.driver-list li > a { display: inline-flex; align-items: center; min-height: 44px; padding: .5rem .65rem; border-radius: 8px; color: var(--accent); font-weight: 600; }
+.driver-list li > a:hover { background: var(--surface); text-decoration: none; }
+.status-pill,.booking-status { flex-shrink: 0; font-size: .8rem; padding: .4rem .75rem; line-height: 1.5; }
+.admin-search { padding: 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); flex-wrap: wrap; }
+.admin-search input { flex: 1; min-width: 160px; max-width: none; }
+.admin-search > a { min-height: 44px; display: inline-flex; align-items: center; padding-inline: .5rem; }
+.pagination { align-items: center; flex-wrap: wrap; font-size: .9rem; }
+.pagination a { min-height: 44px; display: inline-flex; align-items: center; }
+.admin-empty,.agenda-empty,.collection-empty { padding: 2.5rem 1.5rem; }
+.admin-empty h3,.agenda-empty h3,.collection-empty h3 { font: 600 1.35rem/1.4 var(--workspace-font); }
+.admin-footer,.portal-footer { background: transparent; padding: 1.5rem clamp(1.25rem,3vw,2.75rem); text-align: left; font-size: .8rem; }
+/* Fields are shared by both roles and public booking. */
+:is(.admin-form,.driver-form,.booking-form,.access-form,.profile-item-editor,.admin-search) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]),select,textarea) { min-height: 48px; padding: .85rem 1rem; border: 1px solid var(--control-line); border-radius: 9px; background: var(--field); color: var(--ink); font: inherit; font-size: 1rem; box-shadow: none; }
+:is(.admin-form,.driver-form,.booking-form,.access-form,.profile-item-editor) label { gap: .6rem; font-size: .9rem; line-height: 1.5; }
+:is(.admin-form,.driver-form,.booking-form,.access-form,.profile-item-editor) small { font-size: .85rem; line-height: 1.65; }
+:is(.admin-form,.driver-form,.booking-form,.access-form,.profile-item-editor) :is(input,textarea,select):disabled { opacity: .65; cursor: not-allowed; }
+:is(.admin-form,.driver-form,.booking-form,.access-form,.profile-item-editor) [aria-invalid=true] { border-color: var(--danger); }
+.password-control input { padding-right: 3.5rem !important; }
+:is(.admin-form,.driver-form,.booking-form,.access-form,.profile-item-editor) :is(input,select,textarea) { font-weight: 400; }
+.form-grid { gap: 1.5rem 2rem; }
+.driver-form { gap: 1.75rem; }
+.driver-form .admin-card { padding: clamp(1.25rem,3vw,2.25rem); }
+.driver-form .admin-card > .eyebrow { display: none; }
+.driver-form h2 { margin: 0 0 1.5rem; }
+.driver-form .form-help { margin-top: -.5rem; }
+.profile-headline-editor { padding-top: 1.5rem; }
+.profile-headline-preview { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 1.5rem; }
+.profile-headline-preview span { color: var(--muted); }
+.profile-headline-preview p { font: 650 1.75rem/1.25 var(--workspace-font); }
+.form-footer { padding: 1rem 0; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.form-footer > .button { min-width: 140px; }
+.form-error,.form-success { border: 1px solid currentColor; border-radius: 10px; padding: 1rem 1.25rem; line-height: 1.7; }
+.field-error { color: var(--danger); }
+.detail-data { gap: 1.5rem 2rem; }
+.detail-data dt { font-size: .85rem; }
+.detail-data dd { font-size: 1rem; line-height: 1.7; }
+.detail-actions { gap: .75rem; }
+.reservation-intro { background: #102941; border: 0; border-radius: 16px; padding: 2rem; box-shadow: none; }
+.reservation-intro .eyebrow { display: none; }
+.reservation-intro h2 { margin-top: 0; font-size: 1.7rem; }
+.reservation-intro .share-control .button { color: #0a2034; background: #a8cfee; }
+.private-booking { padding-top: 1.5rem; }
+.private-booking-header { gap: 1rem; flex-wrap: wrap; padding-bottom: 1.5rem; border-bottom: 1px solid var(--line); margin-bottom: 2rem; }
+.booking-form { gap: 1.5rem; }
+.booking-form h2 { font-size: 1.45rem; }
+/* Collections, photos and calendar connections use the same spacing and surfaces. */
+.profile-collection { margin-top: 1.75rem; padding: 0; }
+.collection-heading { padding-bottom: 1.5rem; gap: 1rem; }
+.collection-heading h2 { font-size: 1.5rem; margin: 0; }
+.collection-heading p { max-width: 55ch; margin-top: .5rem; }
+.collection-symbol { border: 0; background: var(--surface); border-radius: 12px; }
+.collection-count { border-radius: 8px; padding: .45rem .65rem; }
+.collection-item { background: transparent; padding: 1.5rem 0; gap: 1.25rem; }
+.collection-thumbnail { width: 100px; height: 80px; border-radius: 10px; }
+.collection-copy h3 { font-size: 1.2rem; font-weight: 600; }
+.collection-kicker { letter-spacing: 0; text-transform: none; font-size: .8rem; color: var(--muted); }
+.collection-copy p { font-size: .9rem; }
+.collection-actions { gap: .5rem; }
+.profile-item-editor { background: var(--surface); padding: 1.75rem; border: 1px solid var(--line); border-radius: 12px; }
+.profile-item-editor > header h3 { font: 600 1.4rem/1.35 var(--workspace-font); margin-top: .4rem; }
+.collection-translations summary { min-height: 48px; }
+.collection-editor-actions { gap: .75rem; }
+.collection-footer { padding-top: 1.25rem; gap: 1rem; }
+.profile-qr-card { padding: 1.5rem; margin-bottom: 1.75rem; }
+.photo-manager,.service-photo-manager { border-radius: 16px; }
+.vehicle-photo-input { background: var(--field); padding: 1.25rem; border-radius: 12px; }
+.service-photo-card h3 { font: 600 1.25rem/1.4 var(--workspace-font); }
+.calendar-account { background: var(--surface); border-radius: 12px; padding: 1.25rem; }
+.calendar-options { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1.25rem; }
+.calendar-details { margin-top: 1.5rem; }
+.calendar-details summary { padding-block: .75rem; }
+/* Agenda: flatter calendar chrome, readable times and explicit selection. */
+.agenda-board-header { background: var(--panel); padding: 1.5rem; border-bottom: 1px solid var(--line); }
+.agenda-board-header .eyebrow { display: none; }
+.agenda-board-header h2 { margin: 0; font-size: 1.3rem; }
+.calendar-controls .icon-button { width: 44px; height: 44px; border-radius: 9px; }
+.calendar-week { background: var(--surface); }
+.calendar-week span { font-size: .85rem; }
+.calendar-day { background: var(--panel); transition: background-color 150ms ease; }
+.calendar-day:hover { background: var(--surface); }
+.calendar-day.selected { background: var(--surface); box-shadow: inset 0 0 0 2px var(--accent); }
+.calendar-day > span,.trip-time strong { font-variant-numeric: tabular-nums; }
+.calendar-legend { border-top: 1px solid var(--line); font-size: .8rem; }
+.trip-list-section .eyebrow { display: none; }
+.trip-card { background: var(--panel); border-radius: 12px; padding: 1.5rem; box-shadow: none; }
+.trip-main h3 { font-size: 1.05rem; font-weight: 600; }
+.trip-main p { font-size: .9rem; line-height: 1.6; }
+.trip-open { width: 44px; height: 44px; }
+.demo-notice { border-radius: 10px; background: var(--surface); color: var(--muted); font-size: .85rem; }
+/* Access pages retain the brand panel with a calmer, focused form. */
+.login-shell { min-height: calc(100svh - 55px); }
+.login-story { padding: clamp(2rem,5vw,5rem); background: #0b2238; gap: 3rem; }
+.login-story .eyebrow,.login-panel .eyebrow { display: none; }
+.login-story h1 { font-size: clamp(2.75rem,5vw,4.75rem); line-height: 1.08; letter-spacing: -.035em; margin: 0 0 1.5rem; }
+.login-story h1 em { font-style: normal; color: #a8cfee; }
+.login-story p { font-size: 1.05rem; }
+.login-panel { background: var(--paper); padding: 3rem clamp(1.5rem,5vw,5rem); }
+.login-panel > div { width: min(100%,28rem); }
+.login-panel h2 { font-size: 2.25rem; line-height: 1.2; margin-bottom: .75rem; }
+.login-panel .admin-form { gap: 1.5rem; margin-top: 2rem; }
+.login-panel .admin-form .button { width: 100%; margin-top: .25rem; }
+.login-help { border-top: 1px solid var(--line); padding-top: 1.5rem; font-size: .9rem; }
+@media(min-width:1600px) { .workspace-shell,.portal-shell { grid-template-columns: 270px minmax(0,1fr); } }
+@media(max-width:1150px) {
+  .workspace-shell,.portal-shell { grid-template-columns: 220px minmax(0,1fr); }
+  .workspace-sidebar,.portal-sidebar { padding-inline: 1rem; }
+  .trip-stats > a,.trip-stats > div { padding: 1.1rem; }
+  .admin-shell .driver-list li { flex-wrap: wrap; }
+  .admin-shell .driver-list li > div { flex-basis: calc(100% - 120px); }
+}
+@media(max-width:800px) {
+  .workspace-shell,.portal-shell { display: block; }
+  .workspace-sidebar,.portal-sidebar { position: static; height: auto; padding: 1.25rem; }
+  .workspace-sidebar .portal-brand,.portal-sidebar .portal-brand { display: flex; align-items: center; font-size: 2.5rem; padding: 0; }
+  .workspace-sidebar .portal-brand small,.portal-sidebar .portal-brand small { font-size: .7rem; margin: 0 0 0 1rem; }
+  .workspace-role,.workspace-sidebar-note { display: none; }
+  .workspace-sidebar .portal-nav,.portal-sidebar .portal-nav { margin-top: 1.25rem; padding: .25rem 0; display: flex; flex-direction: row; overflow-x: auto; gap: .5rem; scrollbar-width: thin; scrollbar-color: #688aaa #0b2238; }
+  .portal-nav a { flex-shrink: 0; font-size: .85rem; padding: .7rem .85rem; min-height: 46px; }
+  .portal-nav a[aria-current] { box-shadow: none; }
+  .admin-header,.portal-topbar { padding: .75rem 1.25rem; min-height: 64px; }
+  .workspace-context { display: none; }
+  .admin-identity { width: 100%; justify-content: space-between; gap: .75rem; }
+  .workspace-account strong { font-size: .8rem; }
+  .admin-main,.portal-main { padding: 2rem 1.25rem; }
+  .admin-heading,.workspace-heading { align-items: flex-start; flex-wrap: wrap; gap: 1.25rem; }
+  .admin-heading h1,.workspace-heading h1 { font-size: 2.25rem; }
+  .admin-heading p,.workspace-heading p { font-size: .95rem; }
+  .admin-stats { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .admin-stats > div { display: flex; flex-direction: column; align-items: flex-start; gap: .5rem; padding: 1rem; }
+  .admin-stats strong { font-size: 1.75rem; }
+  .admin-stats span { font-size: .8rem; line-height: 1.5; }
+  .trip-stats > a,.trip-stats > div { padding: 1rem; gap: .75rem; }
+  .trip-stats strong { font-size: 1.6rem; }
+  .trip-stats .stat-text { font-size: .9rem; }
+  .detail-grid { gap: 1.25rem; }
+  .form-grid { grid-template-columns: 1fr; gap: 1.25rem; }
+  .form-grid .full-width { grid-column: auto; }
+  .form-footer { padding-top: .5rem; }
+  .form-footer > .button { flex: 1; min-width: 0; }
+  .collection-item { flex-wrap: wrap; gap: 1rem; padding-block: 1.25rem; }
+  .collection-actions { width: 100%; justify-content: flex-end; }
+  .profile-item-editor { padding: 1.25rem; margin: 1.25rem; }
+  .collection-heading { align-items: start; flex-wrap: wrap; }
+  .collection-heading > div { min-width: 0; flex: 1; }
+  .collection-count { margin-left: auto; }
+  .collection-footer { flex-wrap: wrap; }
+  .private-booking-header { align-items: center; }
+  .login-shell { grid-template-columns: 1fr; }
+  .login-story { padding: 2rem 1.5rem; gap: 2rem; }
+  .login-story h1 { font-size: 2.6rem; }
+  .login-story > span { display: none; }
+  .login-story p { font-size: .95rem; }
+  .login-panel { padding: 2.5rem 1.5rem; }
+  .login-panel > div { width: 100%; }
+}
+@media(max-width:480px) {
+  .admin-stats,.trip-stats { grid-template-columns: 1fr; gap: .75rem; }
+  .admin-stats > div { flex-direction: row; align-items: center; gap: 1rem; }
+  .trip-stats > a,.trip-stats > div { flex-direction: row; align-items: center; }
+  .trip-stats > a > svg { display: block; }
+  .trip-stats strong { font-size: 1.6rem; margin-top: .25rem; }
+  .trip-stats .stat-text { font-size: 1rem; }
+  .driver-list li { gap: .65rem; }
+  .driver-list li > div { flex-basis: 100%; }
+  .admin-shell .driver-list li > div { flex-basis: 100%; }
+  .driver-list li > a { padding-inline: .5rem; font-size: .8rem; }
+  .agenda-board-header { padding: 1.1rem; gap: .5rem; }
+  .agenda-board-header h2 { font-size: 1.05rem; }
+  .calendar-controls .icon-button { width: 40px; height: 44px; }
+  .calendar-legend { line-height: 1.6; }
+  .trip-card { padding: 1.25rem; }
+  .collection-heading h2 { font-size: 1.3rem; }
+  .collection-symbol { width: 40px; height: 40px; }
+  .collection-thumbnail { width: 76px; height: 70px; }
+  .collection-copy h3 { font-size: 1.1rem; }
+  .collection-actions .button { flex: 1; }
+  .collection-editor-actions { flex-wrap: wrap; }
+  .collection-editor-actions > .button { flex: 1; }
+  .list-heading { flex-wrap: wrap; }
+}
+@media(prefers-reduced-motion:reduce) {
+  :is(.portal-shell,.admin-shell,.login-shell,.private-booking) *, :is(.portal-shell,.admin-shell,.login-shell,.private-booking) *::before { animation: none !important; transition: none !important; }
+}
